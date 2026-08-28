@@ -7,6 +7,7 @@ FinUs is a privacy-first personal and shared household finance app built with Ne
 1. Install Node.js 20 or later and run `npm install`.
 2. Copy the Supabase URL and publishable key into `.env.local`.
 3. Run the SQL in `supabase/migrations/001_initial_schema.sql` using the Supabase SQL Editor or the Supabase CLI.
+   If email sign-up reports `Database error saving new user`, run `supabase/migrations/002_repair_auth_profile_trigger.sql` immediately afterward.
 4. Start the app with `npm run dev`.
 
 ## Architecture

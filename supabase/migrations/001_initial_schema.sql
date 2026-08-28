@@ -9,6 +9,15 @@ create table public.categories (id uuid primary key default uuid_generate_v4(), 
 create table public.transactions (id uuid primary key default uuid_generate_v4(), user_id uuid not null references public.profiles on delete cascade, household_id uuid references public.households on delete cascade, type varchar(20) not null check(type in ('expense','income','transfer','bill')), amount numeric(15,2) not null check(amount > 0), source_account_id uuid references public.accounts on delete set null, destination_account_id uuid references public.accounts on delete set null, category_id uuid references public.categories on delete set null, merchant_vendor varchar(150), notes text, transaction_date timestamptz not null default now(), created_at timestamptz default now(), check(type <> 'transfer' or source_account_id is distinct from destination_account_id));
 create table public.recurring_bills (id uuid primary key default uuid_generate_v4(), user_id uuid not null references public.profiles on delete cascade, household_id uuid references public.households on delete cascade, amount numeric(15,2) not null, account_id uuid not null references public.accounts on delete cascade, recipient_vendor varchar(150) not null, category_id uuid references public.categories on delete set null, due_date date not null, frequency varchar(20) not null check(frequency in ('none','daily','weekly','monthly','annually')), end_condition_type varchar(20) check(end_condition_type in ('on_date','after_payments','never')), end_date date, total_payments_count int, completed_payments_count int not null default 0, auto_pay boolean not null default false, notes text, status varchar(20) not null default 'active' check(status in ('active','completed','cancelled')), created_at timestamptz default now());
 
+create function public.handle_new_user() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, username, full_name, email)
+  values (new.id, concat(split_part(new.email, '@', 1), '_', left(new.id::text, 6)), new.raw_user_meta_data ->> 'full_name', new.email);
+  return new;
+end;
+$$;
+create trigger on_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_user();
+
 alter table public.profiles enable row level security; alter table public.households enable row level security; alter table public.household_members enable row level security; alter table public.profile_shares enable row level security; alter table public.accounts enable row level security; alter table public.categories enable row level security; alter table public.transactions enable row level security; alter table public.recurring_bills enable row level security;
 create policy "Own profile" on public.profiles for all using (id = auth.uid()) with check (id = auth.uid());
 create policy "Own or household accounts" on public.accounts for all using (user_id=auth.uid() or household_id in (select household_id from public.household_members where user_id=auth.uid())) with check (user_id=auth.uid() or household_id in (select household_id from public.household_members where user_id=auth.uid()));
