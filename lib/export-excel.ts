@@ -1,0 +1,8 @@
+import ExcelJS from "exceljs";
+
+export type ExportTransaction = { date: string; type: string; account: string; category?: string; merchant?: string; notes?: string; amount: number };
+export async function exportToExcel(data: ExportTransaction[], options: { splitByMonth?: boolean; fileName?: string } = {}) {
+  const workbook = new ExcelJS.Workbook(); const groups = options.splitByMonth ? Object.groupBy(data, ({ date }) => date.slice(0, 7)) : { Transactions: data };
+  Object.entries(groups).forEach(([name, rows]) => { const sheet = workbook.addWorksheet(name); sheet.columns = [{header:"Date",key:"date",width:14},{header:"Type",key:"type",width:14},{header:"Account",key:"account",width:20},{header:"Category",key:"category",width:20},{header:"Merchant",key:"merchant",width:24},{header:"Notes",key:"notes",width:35},{header:"Amount",key:"amount",width:18}]; sheet.getRow(1).font={bold:true,color:{argb:"FFFFFFFF"}}; sheet.getRow(1).fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF1E293B"}}; sheet.views=[{state:"frozen",ySplit:1}]; (rows ?? []).forEach((row,index)=>{const line=sheet.addRow(row); line.fill={type:"pattern",pattern:"solid",fgColor:{argb:index%2?"FFF8FAFC":"FFFFFFFF"}}; line.getCell("amount").numFmt='_("Rp"* #,##0.00_);_("Rp"* (#,##0.00);_("Rp"* "-"??_);_(@_)';}); sheet.autoFilter={from:"A1",to:"G1"}; });
+  const buffer = await workbook.xlsx.writeBuffer(); const url=URL.createObjectURL(new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})); const link=document.createElement("a"); link.href=url; link.download=options.fileName ?? "finus-transactions.xlsx"; link.click(); URL.revokeObjectURL(url);
+}
